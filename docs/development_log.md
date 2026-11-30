@@ -66,3 +66,33 @@
 
 - Se amplió el README en inglés con el propósito, las funciones, la instalación, los controles, el modelo físico, el asistente, la estructura y las limitaciones.
 - Se verificaron las 16 pruebas y las dependencias. Se revisaron los archivos que se incluirán y se buscaron patrones comunes de credenciales; no se encontraron coincidencias. El entorno virtual y los archivos temporales de Python están excluidos mediante `.gitignore`.
+- Se creó el repositorio público `Wilzard95/physics-puzzle-game` y se verificó el README publicado.
+
+## Step 9 — Materiales para la entrega
+
+- Se prepararon título, descripción en inglés y URL del repositorio en `showcase_submission.md`.
+- Se guardó como `project_thumbnail.png` la captura real compartida por el usuario. El video es opcional y no se ha grabado ni publicado.
+- La entrega en el Showcase queda pendiente de realizarse en la plataforma correspondiente.
+
+## Rediseño de escenarios
+
+- Se añadieron seis escenas no bélicas dibujadas con Pygame: golf, fútbol, rancho, pícnic, reparto en helicóptero y comida para un pato.
+- Los dos últimos escenarios tienen plataformas que oscilan horizontalmente y el pato también se mueve. El origen se fija en el instante de lanzamiento y el objetivo se evalúa en el instante analítico de aterrizaje, independientemente de los cuadros.
+- La velocidad introducida se mide respecto al suelo; no se suma la velocidad de la plataforma. La pista para escenas móviles es una estimación para el momento en que se pide, por lo que puede cambiar con el tiempo.
+- Se amplió la prueba del asistente a varios instantes y se revisaron las posiciones de salida, llegada y colisión. El arte usa figuras geométricas y los animales son personajes ilustrados.
+
+## Cuatro desafíos con movimiento vertical
+
+- Se añadieron una panadería en globo, un gato en cesta flotante, un pícnic para un panda y correo para una paloma. Sus movimientos verticales y horizontales usan períodos distintos de 5 a 9 segundos.
+- La altura inicial se fija al soltar el objeto; el objetivo aéreo se alcanza si la trayectoria cruza su coordenada horizontal a menos de un metro de su altura. La búsqueda temporal fija y la bisección se comparten entre el juego y el asistente.
+- Se verificaron las diez escenas, soluciones en varios instantes y el instante de intercepción aunque se retrase la actualización. Se mantienen la velocidad respecto al suelo y las predicciones de vuelo hasta el suelo.
+- Corrección posterior: el usuario observó que el acierto aéreo no coincidía con la imagen. Se sustituyó el cruce del centro por una zona de entrega visible que comprueba el solapamiento de la caja gráfica del objeto; tras acertar se conserva la posición del contacto. La búsqueda usa muestras de 0,01 s y puede omitir roces extremadamente breves.
+
+## Pistas conceptuales, gravedad y masa
+
+- El usuario confirmó que pudo completar el último nivel. Las pistas ahora presentan conceptos físicos y no revelan combinaciones ganadoras, sin importar el número de intentos. La búsqueda de soluciones se conserva para pruebas automatizadas.
+- El nivel de gravedad alterna entre Marte y la Luna; ya no ofrece la Tierra.
+- En los niveles 1, 2, 5 y 7 se puede cambiar la masa y el tamaño visual. La escala asume densidad constante; sin resistencia del aire y con la misma velocidad inicial, la masa no modifica la trayectoria. En esos niveles el objetivo usa el punto de aterrizaje, independientemente del tamaño visual.
+- Se comprobaron pistas, controles de masa, escala visual e invariancia de la trayectoria; las 25 pruebas pasaron.
+- A petición del usuario, se eliminó la zona ampliada en ambos objetivos aéreos y se restauró la regla de cruce horizontal con tolerancia vertical de un metro.
+- Posteriormente, a petición del usuario, se retiraron los controles de masa y el escalado de los objetos, ya que la masa no modifica la trayectoria en este modelo ideal.

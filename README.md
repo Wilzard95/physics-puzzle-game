@@ -4,10 +4,10 @@ An educational puzzle game about projectile motion. Adjust the launch angle and 
 
 ## Features
 
-- Five progressively introduced challenges, including a wall, different gravity and an elevated launch.
+- Ten playful challenges, from golf and football to a moving helicopter and a wandering pigeon.
 - Analytically calculated trajectories, predicted range, maximum height and flight time.
 - Feedback on each attempt and brief explanations of physical concepts.
-- A computational search assistant that offers gradual hints.
+- An educational assistant that offers conceptual physics hints.
 - Mouse and keyboard controls, with no downloaded images or assets.
 
 ## Technologies
@@ -21,13 +21,15 @@ Keyboard controls: left/right arrows adjust angle, down/up arrows adjust speed, 
 
 ## Physics Assistant
 
-Select **Hint** or press H for guidance. The assistant searches the permitted integer speeds and angles using the current level, height, gravity, target tolerance, and wall collision rules. It selects a valid pair near the current settings: one m/s of speed change is weighted like five degrees of angle change, with landing error used to break ties. Initially it gives a directional hint; after three launches in the current level it can give a specific pair. If no valid pair exists within the controls, it says so. This is a rule-based computational search, not a machine learning model or an external AI service.
+Select **Hint** or press H to cycle through explanations about motion, gravity, angles, and the current level. The hints do not reveal winning angle or speed values. A separate search function remains available to the automated tests to verify that levels can be solved; it is not used to reveal answers in the game.
 
-Five levels introduce distance, a wall, gravity and an elevated launch. Complete a level to unlock **Next Level**. In level 4, **Change gravity** cycles through Earth, Mars and Moon values (9.81, 3.71 and 1.62 m/s²). Reset restarts the current level. In the wall level, predicted flight values describe the unobstructed path; collision uses a point projectile and stops the actual flight. A trajectory can leave the visible scene at low gravity. Comparisons use the predicted values and separate launches.
+Ten scenes feature golf, football, a ranch, a pig's picnic, helicopter delivery, a duck snack delivery, a bouncing bakery, a floating cat cafe, a panda picnic and pigeon post. Complete a level to unlock **Next Level**. In level 4, **Change gravity** alternates between Mars and Moon values (3.71 and 1.62 m/s²). Reset restarts the current level. In the ranch level, predicted flight values describe the unobstructed path; collision uses a point projectile and stops the actual flight. A trajectory can leave the visible scene at low gravity.
+
+Later levels have platforms and targets that move horizontally, vertically or in both directions, at different rates. The launch position and height are captured on release. For ground targets, the game checks the target's position at landing. For airborne targets, the projectile must cross the target's horizontal position within one meter of its height; a fixed time search and bisection estimate the crossing independently of frame rate. After a successful airborne delivery the target remains at the contact position until the next attempt. In these levels the panel's predicted flight describes the path to the ground even when a hit stops the flight earlier. The selected launch velocity is measured relative to the ground; platform velocity is not added.
 
 ## Physics model
 
-The idealized physics model uses analytical projectile equations, constant gravity and no air resistance. For initial speed `v`, angle `θ`, height `y0`, gravity `g`, and time `t`, the positions are `x = v cos(θ) t` and `y = y0 + v sin(θ) t − ½ g t²`. Flight time is found from the vertical equation at ground level. The target is reached if the landing point is within 1 meter of its center. The displayed ball is shifted upward by its radius so it visually rests on the ground; its path is calculated in meters separately from pixels.
+The idealized physics model uses analytical projectile equations, constant gravity and no air resistance. For initial speed `v`, angle `θ`, height `y0`, gravity `g`, and time `t`, the positions are `x = v cos(θ) t` and `y = y0 + v sin(θ) t − ½ g t²`. Flight time is found from the vertical equation at ground level. Ground targets use a one-meter landing tolerance; airborne targets use the horizontal-crossing rule described above. The displayed object is shifted upward so it visually rests on the ground; its path is calculated in meters separately from pixels.
 
 Run the physics tests with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`.
 
@@ -47,7 +49,7 @@ On macOS or Linux, use `python3 -m venv .venv`, then `.venv/bin/python -m pip in
 
 ## Project structure
 
-- `main.py`: window, rendering and input.
+- `main.py` and `scenes.py`: window, rendering, illustrations and input.
 - `game.py` and `levels.py`: game states, collision and level settings.
 - `physics.py`: projectile equations in SI units.
 - `assistant.py`: solution search and hint text.
@@ -55,7 +57,7 @@ On macOS or Linux, use `python3 -m venv .venv`, then `.venv/bin/python -m pip in
 
 ## Known limitations and future improvements
 
-Wall collisions use a point projectile even though the drawn ball has a visible radius. The assistant searches integer settings only. Trajectories can leave the visible scene, particularly at low gravity; predicted values remain available. Future improvements could include adjustable view scaling, additional challenges, richer feedback and saved progress.
+Wall collisions use a point projectile even though the drawn ball has a visible radius. Trajectories can leave the visible scene, particularly at low gravity; predicted values remain available. Future improvements could include adjustable view scaling, additional challenges, richer feedback and saved progress.
 
 ## Acknowledgments
 

@@ -4,6 +4,7 @@ import pygame
 import physics
 import game as game_logic
 import assistant
+import scenes
 from levels import LEVELS
 
 WIDTH, HEIGHT = 1200, 800
@@ -14,7 +15,7 @@ TARGET_TOLERANCE = game_logic.TARGET_TOLERANCE
 BUTTONS = {"angle_minus": pygame.Rect(1010, 245, 35, 30), "angle_plus": pygame.Rect(1100, 245, 35, 30),
            "speed_minus": pygame.Rect(1010, 310, 35, 30), "speed_plus": pygame.Rect(1100, 310, 35, 30),
            "launch": pygame.Rect(850, 452, 135, 42), "reset": pygame.Rect(1000, 452, 135, 42),
-           "gravity": pygame.Rect(1015, 365, 120, 32), "hint": pygame.Rect(850, 725, 120, 42),
+           "gravity": pygame.Rect(1015, 340, 120, 32), "hint": pygame.Rect(850, 725, 120, 42),
            "next": pygame.Rect(995, 725, 165, 42)}
 
 BACKGROUND = (15, 24, 43)
@@ -40,33 +41,38 @@ def draw_scene(screen, fonts, state, elapsed):
     screen.fill(BACKGROUND)
     draw_text(screen, title, "PHYSICS PUZZLE", TEXT, 42, 25)
     level = LEVELS[state["level"]]
-    gravity, height = state["gravity"], level["height"]
+    gravity = state["gravity"]
+    now = state["world_time"]
+    current_height = game_logic.launcher_height(level, now)
+    height = current_height if state["state"] == "Ready" else state["launch_height"]
     draw_text(screen, small, f"LEVEL {state['level'] + 1:02}  /  {level['name'].upper()}", TEAL, 44, 68)
     draw_text(screen, body, level["tip"], MUTED, 44, 99)
     draw_text(screen, body, f"Attempts: {state['attempts']}", MUTED, 1030, 64)
 
     # The scene uses a physical origin at ground level; screen y grows downward.
-    pygame.draw.rect(screen, (19, 32, 53), (40, 148, 760, 560), border_radius=16)
+    scenes.background(screen, level["theme"], (40, 148, 760, 560))
     pygame.draw.rect(screen, (32, 67, 73), (60, GROUND_Y + 2, 720, 44))
     for distance in range(0, 51, 10):
         x = ORIGIN_X + distance * PIXELS_PER_METER
-        pygame.draw.line(screen, (37, 53, 73), (x, 190), (x, GROUND_Y), 1)
+        pygame.draw.line(screen, (76, 94, 103), (x, 190), (x, GROUND_Y), 1)
         pygame.draw.line(screen, MUTED, (x, GROUND_Y), (x, GROUND_Y + 8), 2)
         draw_text(screen, small, f"{distance} m", MUTED, x - 12, GROUND_Y + 16)
     for grid_height in range(10, 31, 10):
         y = GROUND_Y - grid_height * PIXELS_PER_METER
-        pygame.draw.line(screen, (37, 53, 73), (ORIGIN_X, y), (740, y), 1)
+        pygame.draw.line(screen, (76, 94, 103), (ORIGIN_X, y), (740, y), 1)
         draw_text(screen, small, f"{grid_height} m", MUTED, 50, y - 8)
 
     pygame.draw.line(screen, (103, 153, 158), (60, GROUND_Y), (780, GROUND_Y), 3)
-    target_x = ORIGIN_X + level["target"] * PIXELS_PER_METER
-    pygame.draw.line(screen, (255, 195, 111), (target_x - TARGET_TOLERANCE * PIXELS_PER_METER, GROUND_Y), (target_x + TARGET_TOLERANCE * PIXELS_PER_METER, GROUND_Y), 6)
-    pygame.draw.line(screen, (255, 195, 111), (target_x, GROUND_Y), (target_x, GROUND_Y - 58), 3)
-    pygame.draw.polygon(screen, (255, 195, 111), [(target_x, GROUND_Y - 58), (target_x + 30, GROUND_Y - 48), (target_x, GROUND_Y - 38)])
-    draw_text(screen, small, "TARGET", (255, 195, 111), target_x - 20, GROUND_Y - 84)
-    if height:
-        pygame.draw.rect(screen, (76, 101, 125), (ORIGIN_X - 18, GROUND_Y - height * PIXELS_PER_METER, 36, height * PIXELS_PER_METER))
-    draw_text(screen, small, "LAUNCH", TEAL, 72, GROUND_Y - height * PIXELS_PER_METER - 43)
+    # Hold the target at the contact position after a successful airborne catch.
+    target_time = state["started"] + state["stop_time"] if state["state"] == "Success" and "target_vertical" in level else now
+    target = game_logic.target_position(level, target_time)
+    target_altitude = game_logic.target_height(level, target_time)
+    target_x = round(ORIGIN_X + target * PIXELS_PER_METER)
+    target_y = round(GROUND_Y - target_altitude * PIXELS_PER_METER)
+    scenes.target(screen, level["theme"], target_x, target_y, TARGET_TOLERANCE * PIXELS_PER_METER)
+    draw_text(screen, small, "TARGET", (255, 205, 123), target_x - 22, target_y - (145 if level["theme"] in ("helicopter", "bakery") else 84))
+    launcher_x = round(ORIGIN_X + game_logic.launcher_position(level, now) * PIXELS_PER_METER)
+    scenes.launcher(screen, level["theme"], launcher_x, GROUND_Y, round(current_height * PIXELS_PER_METER), now)
     if "wall" in level:
         left, right, top = level["wall"]
         pygame.draw.rect(screen, (198, 133, 107), (ORIGIN_X + left * PIXELS_PER_METER, GROUND_Y - top * PIXELS_PER_METER, (right - left) * PIXELS_PER_METER, top * PIXELS_PER_METER))
@@ -74,24 +80,26 @@ def draw_scene(screen, fonts, state, elapsed):
     speed, angle = state["speed"], state["angle"]
     flight = physics.flight_time(speed, angle, gravity, height)
     current_time = min(elapsed, state["stop_time"] if state["state"] in ("Success", "Failed") else flight)
+    launch_x = game_logic.launcher_position(level, now) if state["state"] == "Ready" else state["launch_x"]
     # Sample the analytical path at fixed time intervals, independent of frame rate.
     points = []
     for index in range(int(current_time / 0.05) + 1):
         x, y = physics.position(speed, angle, gravity, index * 0.05, height)
-        points.append((round(ORIGIN_X + x * PIXELS_PER_METER), round(GROUND_Y - 12 - y * PIXELS_PER_METER)))
+        points.append((round(ORIGIN_X + (launch_x + x) * PIXELS_PER_METER), round(GROUND_Y - 12 - y * PIXELS_PER_METER)))
     x, y = physics.position(speed, angle, gravity, current_time, height)
-    projectile = (round(ORIGIN_X + x * PIXELS_PER_METER), round(GROUND_Y - 12 - y * PIXELS_PER_METER))
+    projectile = (round(ORIGIN_X + (launch_x + x) * PIXELS_PER_METER), round(GROUND_Y - 12 - y * PIXELS_PER_METER))
     points.append(projectile)
     screen.set_clip(pygame.Rect(40, 148, 760, 560))
     if len(points) > 1:
         pygame.draw.lines(screen, (80, 167, 164), False, points, 2)
-    pygame.draw.circle(screen, TEAL, projectile, 12)
+    scenes.projectile(screen, level["theme"], projectile)
     screen.set_clip(None)
     if not pygame.Rect(40, 148, 760, 560).collidepoint(projectile):
         draw_text(screen, small, "Projectile outside visible area", MUTED, 490, 210)
     if state["hint"]:
         pygame.draw.rect(screen, (31, 53, 70), (55, 158, 730, 42), border_radius=6)
         draw_text(screen, small, "PHYSICS ASSISTANT: " + state["hint"], TEXT, 65, 170)
+        draw_text(screen, small, "Press H or Hint again for another concept.", MUTED, 65, 205)
 
     pygame.draw.rect(screen, PANEL, (825, 148, 335, 560), border_radius=16)
     draw_text(screen, heading, "Launch settings", TEXT, 850, 174)
@@ -100,11 +108,11 @@ def draw_scene(screen, fonts, state, elapsed):
     draw_text(screen, small, f"{angle} deg", TEXT, 1049, 253)
     draw_text(screen, body, "Velocity", MUTED, 850, 316)
     draw_text(screen, small, f"{speed} m/s", TEXT, 1049, 318)
-    draw_text(screen, small, f"Gravity: {gravity:.2f} m/s2", MUTED, 850, 378)
+    draw_text(screen, small, f"Gravity: {gravity:.2f} m/s2", MUTED, 850, 348)
     if state["level"] == 3:
-        planet = {9.81: "Earth", 3.71: "Mars", 1.62: "Moon"}[gravity]
+        planet = {3.71: "Mars", 1.62: "Moon"}[gravity]
         draw_button(screen, small, BUTTONS["gravity"], f"{planet} / change", state["state"] != "Launching")
-    draw_text(screen, body, f"Initial height: {height} m", MUTED, 850, 405)
+    draw_text(screen, body, f"Initial height: {height:.1f} m", MUTED, 850, 378)
     editable = state["state"] != "Launching"
     for key in ("angle_minus", "angle_plus", "speed_minus", "speed_plus"):
         draw_button(screen, body, BUTTONS[key], "+" if key.endswith("plus") else "-", editable)
@@ -117,14 +125,17 @@ def draw_scene(screen, fonts, state, elapsed):
     draw_text(screen, body, f"Flight time: {flight:.2f} s", MUTED, 850, 608)
     result = {"Ready": "Ready to launch", "Launching": "Projectile in flight...", "Success": "Target reached!", "Failed": state["reason"]}[state["state"]]
     draw_text(screen, body, result, TEAL, 850, 662)
-    if "wall" in level:
-        draw_text(screen, small, "Prediction ignores the wall.", MUTED, 850, 637)
+    if "wall" in level or "target_vertical" in level:
+        draw_text(screen, small, "Prediction assumes ground landing." if "target_vertical" in level else "Prediction ignores the wall.", MUTED, 850, 637)
     if state["state"] in ("Success", "Failed"):
         lesson = "Horizontal velocity stays constant without air resistance."
-        if state["reason"] == "Hit the wall" and state["state"] == "Failed":
+        if "launcher_motion" in level or "launcher_vertical" in level:
+            lesson = "Launch speed is measured relative to the ground. Timing changes the start."
+        if state["reason"] == "Hit the fence" and state["state"] == "Failed":
             lesson = "The path must be above the wall across its full width."
         draw_text(screen, small, lesson, MUTED, 44, 715)
-    draw_text(screen, small, f"TARGET: {level['target']} m +/- 1 m  |  12 pixels = 1 meter", MUTED, 44, 745)
+    target_rule = "match height at target x +/- 1 m" if "target_vertical" in level else "landing tolerance +/- 1 m"
+    draw_text(screen, small, f"TARGET: x {target:.1f} m, y {target_altitude:.1f} m  |  {target_rule}", MUTED, 44, 745)
     draw_button(screen, body, BUTTONS["hint"], "Hint [H]")
     if state["state"] == "Success" and state["level"] < len(LEVELS) - 1:
         draw_button(screen, body, BUTTONS["next"], "Next Level")
